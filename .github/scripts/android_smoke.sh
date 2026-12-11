@@ -50,8 +50,6 @@ done
 "$adb" shell wm size 720x1440
 "$adb" shell wm density 240
 "$adb" install app-release.apk
-"$adb" shell appops set "$package" SYSTEM_ALERT_WINDOW allow
-"$adb" shell appops get "$package" SYSTEM_ALERT_WINDOW
 "$adb" shell am start -W -n "$package/.ConverterActivity"
 
 tap_float() {
@@ -71,6 +69,10 @@ PY
 }
 
 coordinates=$(tap_float)
+"$adb" shell cmd appops set --uid "$package" SYSTEM_ALERT_WINDOW allow
+"$adb" shell cmd appops set "$package" SYSTEM_ALERT_WINDOW allow
+"$adb" shell cmd appops get --uid "$package" SYSTEM_ALERT_WINDOW
+"$adb" shell cmd appops get "$package" SYSTEM_ALERT_WINDOW
 read -r x y <<< "$coordinates"
 echo "Tapping Float at $x,$y"
 "$adb" shell input tap "$x" "$y"
