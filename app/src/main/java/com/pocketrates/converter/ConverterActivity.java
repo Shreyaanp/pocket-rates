@@ -121,8 +121,6 @@ public final class ConverterActivity extends Activity {
         heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         heading.setLetterSpacing(-0.035f);
         add(content, heading, 26);
-        TextView shareHint = label("Select a price or share a screenshot with Pocket Rates.", 14, SECONDARY);
-        add(content, shareHint, 6);
 
         LinearLayout currencies = row();
         source = preferences.getInt("from", 0);
@@ -234,34 +232,7 @@ public final class ConverterActivity extends Activity {
         if (Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())) {
             readPrices(intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT));
         } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
-            if (intent.getType() != null && intent.getType().startsWith("image/")) {
-                Uri image = android.os.Build.VERSION.SDK_INT >= 33
-                        ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
-                        : intent.getParcelableExtra(Intent.EXTRA_STREAM);
-                if (image != null) readScreenshot(image);
-            } else {
-                readPrices(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
-            }
-        }
-    }
-
-    private void readScreenshot(Uri image) {
-        try {
-            com.google.mlkit.vision.common.InputImage input =
-                    com.google.mlkit.vision.common.InputImage.fromFilePath(this, image);
-            com.google.mlkit.vision.text.TextRecognizer recognizer =
-                    com.google.mlkit.vision.text.TextRecognition.getClient(
-                            new com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build());
-            recognizer.process(input)
-                    .addOnSuccessListener(text -> {
-                        if (!isFinishing() && !isDestroyed()) readPrices(text.getText());
-                    })
-                    .addOnFailureListener(error -> {
-                        if (!isFinishing() && !isDestroyed()) showImportMessage("Couldn’t read this screenshot");
-                    })
-                    .addOnCompleteListener(task -> recognizer.close());
-        } catch (IOException | SecurityException failure) {
-            showImportMessage("Couldn’t open this screenshot");
+            readPrices(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
         }
     }
 

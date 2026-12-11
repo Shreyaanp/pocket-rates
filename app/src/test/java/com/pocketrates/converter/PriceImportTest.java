@@ -7,7 +7,7 @@ import java.util.List;
 import org.junit.Test;
 
 public class PriceImportTest {
-    @Test public void readsSymbolAndCurrencyCodePricesFromScreenshotText() {
+    @Test public void readsSymbolAndCurrencyCodePricesFromSharedText() {
         List<PriceImport.Price> prices = PriceImport.find(
                 "Order 4831\n￥１２９．５０\nShipping USD 4.25\nTotal ₹1,23,456.78");
         assertEquals(3, prices.size());

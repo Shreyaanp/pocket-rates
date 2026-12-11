@@ -5,7 +5,6 @@ Convert INR, CNY and USD in either direction. Pocket Rates refreshes from Frankf
 ## Convert a price from another app
 
 - Select price text and choose **Convert price** from Android’s selection menu, or share the text to **Pocket Rates**.
-- For prices you cannot select, take a screenshot and share it to **Pocket Rates**. Text recognition runs on the phone. If more than one price is found, choose the amount you want to convert.
 - Check the source currency when a price has no currency label. Pocket Rates treats ¥ as CNY and $ as USD because those are the supported currencies.
 
 ## Install on Android
