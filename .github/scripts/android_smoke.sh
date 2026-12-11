@@ -16,9 +16,19 @@ cleanup() {
 trap cleanup EXIT
 
 "$sdkmanager" "$image" emulator
-printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd     --force --name pocket-rates --package "$image"
+export ANDROID_USER_HOME="$RUNNER_TEMP/pocket-android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avd=pocket_rates
+avd_path="$ANDROID_AVD_HOME/$avd.avd"
+"$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+    --force --name "$avd" --package "$image" --path "$avd_path" <<< 'no'
+test -s "$avd_path/config.ini"
+if [[ ! -s "$ANDROID_AVD_HOME/$avd.ini" ]]; then
+    printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd_path" > "$ANDROID_AVD_HOME/$avd.ini"
+fi
 "$adb" start-server
-"$ANDROID_HOME/emulator/emulator" -avd pocket-rates -no-window -noaudio \
+"$ANDROID_HOME/emulator/emulator" -avd "$avd" -no-window -noaudio \
     -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan \
     -memory 2048 -cores 2 -partition-size 2048 > "$emulator_log" 2>&1 &
 emulator_pid=$!
