@@ -9,6 +9,12 @@ permissions:
   contents: read
 
 jobs:
+  rates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/check_rates.py
+
   apk:
     runs-on: ubuntu-latest
     steps:
@@ -24,9 +30,47 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare update signing
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.POCKET_RATES_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            umask 077
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pocket-rates.p12"
+            echo "POCKET_RATES_KEYSTORE=$RUNNER_TEMP/pocket-rates.p12" >> "$GITHUB_ENV"
+          fi
       - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        env:
+          POCKET_RATES_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.POCKET_RATES_KEY_PASSWORD || '' }}
+      - name: Check APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Pocket-Rates-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [apk, rates]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pocket-Rates-APK
+      - name: Publish APK on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="build-$GITHUB_RUN_NUMBER"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" 'app-debug.apk#Pocket Rates APK' --clobber
+          else
+            gh release create "$tag" 'app-debug.apk#Pocket Rates APK'               --target "$GITHUB_SHA" --title "Pocket Rates build $GITHUB_RUN_NUMBER" --prerelease
+          fi

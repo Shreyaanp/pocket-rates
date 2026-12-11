@@ -1,13 +1,21 @@
 # Pocket Rates
 
-Pocket Rates converts Indian rupees (INR), Chinese yuan (CNY), and US dollars (USD) in any direction. It fetches daily reference rates from Frankfurter over HTTPS, displays their date, and saves the latest successful update for offline use. Enter amounts directly and use **Swap currencies** to reverse the direction.
+Convert INR, CNY and USD in either direction. Pocket Rates refreshes from Frankfurter and tries ExchangeRate-API if the first provider fails. The converter displays the quote date and uses the saved rate or a dated bundled quote when offline.
 
-## Build with GitHub Actions
+## Install on Android
 
-Put the contents of this directory at the root of a GitHub repository, including the hidden `.github` directory. Push a commit or start **Actions → Build Android APK → Run workflow**. Download **Pocket-Rates-APK** from the completed run's artifacts, unzip it, and open `app-debug.apk` on your phone. Android may ask you to allow app installation from the app that opens the file. This workflow builds a debug-signed APK for sideloading.
+Open [GitHub Releases](https://github.com/Shreyaanp/pocket-rates/releases), download the APK from the newest build, and open it. Android may ask you to allow app installation from Chrome or Files.
 
-## Use on a OnePlus 13
+Tap **Float**, allow **Display over other apps** for Pocket Rates, return to the app and tap **Float** again. Drag the bar by its conversion text, tap the text to reopen the calculator, or tap **×** to close it. Some Android screens hide overlays. The calculator also supports OxygenOS Floating Window from the Recent Apps card menu when available.
 
-Open Pocket Rates normally, then open Recent Apps and look for **Floating window** in the app card menu. If your OxygenOS version offers launching apps from **Smart Sidebar**, you can also try adding Pocket Rates there. Labels and availability depend on your OxygenOS build. Pocket Rates declares Android resizable activity support and also works full-screen. The app does not request overlay or screen-reading permissions.
+## CI and delivery
 
-The first cross-currency conversion needs a successful rate download. After that, the saved rate date is shown when a refresh fails. Reference rates are indicative and can differ from the rates offered by your bank or card.
+GitHub Actions compiles, runs Android lint, verifies the APK signature and checks that at least one rate provider returns valid INR and CNY quotes. Pull requests produce an Actions artifact. Passing builds on `main` also publish a downloadable APK to GitHub Releases as a prerelease.
+
+To install one CI build over another, use the same signing key for all published builds. Generate a PKCS12 key on a trusted computer and keep a backup outside GitHub.
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore pocket-rates.p12 -alias pocket-rates -keyalg RSA -keysize 3072 -validity 10000
+```
+
+In **Settings → Secrets and variables → Actions**, set `POCKET_RATES_KEYSTORE_BASE64` to the base64-encoded contents of the keystore and `POCKET_RATES_KEY_PASSWORD` to its password. The next build on `main` will use that key. Builds made before these secrets are configured can require uninstalling the previous build, which deletes its saved rates and settings.

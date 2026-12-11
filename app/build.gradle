@@ -6,12 +6,29 @@ android {
     namespace 'com.pocketrates.converter'
     compileSdk 35
 
+    def ciKeystore = System.getenv('POCKET_RATES_KEYSTORE')
+    if (ciKeystore) {
+        signingConfigs {
+            ci {
+                storeFile file(ciKeystore)
+                storePassword System.getenv('POCKET_RATES_KEY_PASSWORD')
+                keyAlias 'pocket-rates'
+                keyPassword System.getenv('POCKET_RATES_KEY_PASSWORD')
+            }
+        }
+        buildTypes {
+            debug {
+                signingConfig signingConfigs.ci
+            }
+        }
+    }
+
     defaultConfig {
         applicationId 'com.pocketrates.converter'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 1
+        versionName '1.1'
     }
 
     compileOptions {
