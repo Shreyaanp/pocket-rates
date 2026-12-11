@@ -6,16 +6,31 @@ image='system-images;android-35;google_apis;x86_64'
 sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 adb="$ANDROID_HOME/platform-tools/adb"
 screen=$(mktemp)
-trap '"$adb" emu kill >/dev/null 2>&1 || true; rm -f "$screen"' EXIT
+emulator_log="$RUNNER_TEMP/pocket-rates-emulator.log"
+cleanup() {
+    local status=$?
+    if [[ $status != 0 && -f $emulator_log ]]; then tail -100 "$emulator_log"; fi
+    "$adb" emu kill >/dev/null 2>&1 || true
+    rm -f "$screen"
+}
+trap cleanup EXIT
 
 "$sdkmanager" "$image" emulator
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd     --force --name pocket-rates --package "$image"
-"$ANDROID_HOME/emulator/emulator" -avd pocket-rates -no-window -noaudio     -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/pocket-rates-emulator.log" 2>&1 &
-timeout 180 "$adb" wait-for-device
+"$adb" start-server
+"$ANDROID_HOME/emulator/emulator" -avd pocket-rates -no-window -noaudio \
+    -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan \
+    -memory 2048 -cores 2 -partition-size 2048 > "$emulator_log" 2>&1 &
+emulator_pid=$!
+for attempt in {1..60}; do
+    if [[ $("$adb" get-state 2>/dev/null || true) == device ]]; then break; fi
+    kill -0 "$emulator_pid" || exit 1
+    if [[ $attempt == 60 ]]; then exit 1; fi
+    sleep 2
+done
 for attempt in {1..60}; do
     if [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
     if [[ $attempt == 60 ]]; then
-        tail -60 "$RUNNER_TEMP/pocket-rates-emulator.log"
         exit 1
     fi
     sleep 2
