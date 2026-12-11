@@ -1,0 +1,67 @@
+package com.pocketrates.converter;
+
+import org.json.JSONObject;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.text.NumberFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Currency;
+
+final class Rates {
+    static final String[] CODES = {"INR", "CNY", "USD"};
+    private static final String SNAPSHOT = "{\"base\":\"USD\",\"date\":\"2026-12-11\","
+            + "\"rates\":{\"INR\":92.42,\"CNY\":6.6806}}";
+
+    static Rates savedOrBundled(String payload) {
+        Rates saved = parse(payload);
+        return saved == null ? parse(SNAPSHOT) : saved;
+    }
+
+    String convert(String raw, int source, int target) {
+        try {
+            BigDecimal value = new BigDecimal(raw.replace(',', '.'));
+            if (source != target) {
+                value = value.multiply(values[target]).divide(values[source], MathContext.DECIMAL128);
+            }
+            NumberFormat format = NumberFormat.getNumberInstance();
+            int digits = Currency.getInstance(CODES[target]).getDefaultFractionDigits();
+            format.setMinimumFractionDigits(digits);
+            format.setMaximumFractionDigits(digits);
+            return CODES[target] + " " + format.format(value);
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    final LocalDate date;
+    final BigDecimal[] values;
+    final String provider;
+
+    Rates(LocalDate date, BigDecimal[] values, String provider) {
+        this.date = date;
+        this.values = values;
+        this.provider = provider;
+    }
+
+    static Rates parse(String payload) {
+        try {
+            JSONObject response = new JSONObject(payload);
+            boolean backup = "success".equals(response.optString("result"));
+            if (!"USD".equals(response.getString(backup ? "base_code" : "base"))) return null;
+            LocalDate date = backup
+                    ? Instant.ofEpochSecond(response.getLong("time_last_update_unix"))
+                            .atOffset(ZoneOffset.UTC).toLocalDate()
+                    : LocalDate.parse(response.getString("date"));
+            JSONObject quotes = response.getJSONObject("rates");
+            BigDecimal inr = new BigDecimal(quotes.getString("INR"));
+            BigDecimal cny = new BigDecimal(quotes.getString("CNY"));
+            if (inr.signum() <= 0 || cny.signum() <= 0) return null;
+            return new Rates(date, new BigDecimal[]{inr, cny, BigDecimal.ONE},
+                    backup ? "ExchangeRate-API" : "Frankfurter");
+        } catch (org.json.JSONException | IllegalArgumentException | java.time.DateTimeException invalid) {
+            return null;
+        }
+    }
+}

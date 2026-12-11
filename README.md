@@ -6,7 +6,7 @@ Convert INR, CNY and USD in either direction. Pocket Rates refreshes from Frankf
 
 Open [GitHub Releases](https://github.com/Shreyaanp/pocket-rates/releases), download the APK from the newest build, and open it. Android may ask you to allow app installation from Chrome or Files.
 
-Tap **Float**, allow **Display over other apps** for Pocket Rates, return to the app and tap **Float** again. Drag the bar by its conversion text, tap the text to reopen the calculator, or tap **×** to close it. Some Android screens hide overlays. The calculator also supports OxygenOS Floating Window from the Recent Apps card menu when available.
+Tap **Float**, allow **Display over other apps** for Pocket Rates, return to the app and tap **Float** again. Drag the bar by its conversion text, tap the text to edit the amount in place, or tap **×** to close it. In the expanded bar, tap either currency to cycle through INR, CNY, and USD, or tap **⇄** to swap the pair. Tap the result or the keyboard’s **Done** key to collapse the bar. Some Android screens hide overlays. The calculator also supports OxygenOS Floating Window from the Recent Apps card menu when available.
 
 ## CI and delivery
 

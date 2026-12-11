@@ -1,5 +1,7 @@
 package com.pocketrates.converter;
 
+import static com.pocketrates.converter.Rates.CODES;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -25,30 +27,18 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
-import org.json.JSONObject;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigDecimal;
-import java.math.MathContext;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.text.NumberFormat;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.Currency;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class ConverterActivity extends Activity {
-    private static final String[] CODES = {"INR", "CNY", "USD"};
     private static final String PRIMARY = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR,CNY";
     private static final String BACKUP = "https://open.er-api.com/v6/latest/USD";
-    private static final String SNAPSHOT = "{\"base\":\"USD\",\"date\":\"2026-12-11\","
-            + "\"rates\":{\"INR\":92.42,\"CNY\":6.6806}}";
     private static final int INK = Color.rgb(241, 238, 229);
     private static final int MUTED = Color.rgb(175, 191, 183);
     private static final int MINT = Color.rgb(155, 233, 197);
@@ -64,6 +54,7 @@ public final class ConverterActivity extends Activity {
     private Rates rates;
     private String rateMode;
     private Button floatingBar;
+    private boolean restoringInputs;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -184,7 +175,7 @@ public final class ConverterActivity extends Activity {
         rates = Rates.parse(preferences.getString("rates", ""));
         rateMode = "Saved";
         if (rates == null) {
-            rates = Rates.parse(SNAPSHOT);
+            rates = Rates.savedOrBundled("");
             rateMode = "Bundled";
         }
         content.requestFocus();
@@ -196,6 +187,13 @@ public final class ConverterActivity extends Activity {
     protected void onResume() {
         super.onResume();
         floatingBar.setText(FloatingBarService.isShowing() ? "Hide bar" : "Float");
+        restoringInputs = true;
+        from.setSelection(preferences.getInt("from", 0));
+        to.setSelection(preferences.getInt("to", 1));
+        String savedAmount = preferences.getString("amount", "100");
+        if (!savedAmount.contentEquals(amount.getText())) amount.setText(savedAmount);
+        restoringInputs = false;
+        showResult();
     }
 
     private void toggleFloatingBar() {
@@ -243,7 +241,7 @@ public final class ConverterActivity extends Activity {
                     rateMode = latest.provider;
                     preferences.edit().putString("rates", response).apply();
                     showRateStatus("");
-                    update();
+                    showResult();
                 } else {
                     showRateStatus(latest == null ? " · Offline" : " · No newer rates");
                 }
@@ -279,32 +277,18 @@ public final class ConverterActivity extends Activity {
     private void update() {
         int source = from.getSelectedItemPosition();
         int target = to.getSelectedItemPosition();
-        if (source < 0 || target < 0) return;
-        String raw = amount.getText().toString();
-        preferences.edit().putInt("from", source).putInt("to", target).putString("amount", raw).apply();
-        try {
-            BigDecimal value = new BigDecimal(raw.replace(',', '.'));
-            if (source != target) {
-                if (rates == null) {
-                    showResult("Awaiting rates", "Pocket Rates");
-                    return;
-                }
-                value = value.multiply(rates.values[target]).divide(rates.values[source], MathContext.DECIMAL128);
-            }
-            NumberFormat format = NumberFormat.getNumberInstance();
-            int fractionDigits = Currency.getInstance(CODES[target]).getDefaultFractionDigits();
-            format.setMinimumFractionDigits(fractionDigits);
-            format.setMaximumFractionDigits(fractionDigits);
-            String converted = CODES[target] + " " + format.format(value);
-            showResult(converted, CODES[source] + " " + raw + " → " + converted);
-        } catch (NumberFormatException invalid) {
-            showResult("Enter an amount", "Pocket Rates");
-        }
+        if (restoringInputs || source < 0 || target < 0) return;
+        preferences.edit().putInt("from", source).putInt("to", target)
+                .putString("amount", amount.getText().toString()).apply();
+        showResult();
     }
 
-    private void showResult(String text, String barText) {
-        result.setText(text);
-        preferences.edit().putString("bar_result", barText).apply();
+    private void showResult() {
+        int source = from.getSelectedItemPosition();
+        int target = to.getSelectedItemPosition();
+        if (rates == null || source < 0 || target < 0) return;
+        String converted = rates.convert(amount.getText().toString(), source, target);
+        result.setText(converted == null ? "Enter an amount" : converted);
     }
 
     private Spinner currencyPicker(LinearLayout row, String title, int position) {
@@ -341,37 +325,5 @@ public final class ConverterActivity extends Activity {
     protected void onDestroy() {
         executor.shutdownNow();
         super.onDestroy();
-    }
-
-    private static final class Rates {
-        final LocalDate date;
-        final BigDecimal[] values;
-        final String provider;
-
-        Rates(LocalDate date, BigDecimal[] values, String provider) {
-            this.date = date;
-            this.values = values;
-            this.provider = provider;
-        }
-
-        static Rates parse(String payload) {
-            try {
-                JSONObject response = new JSONObject(payload);
-                boolean backup = "success".equals(response.optString("result"));
-                if (!"USD".equals(response.getString(backup ? "base_code" : "base"))) return null;
-                LocalDate date = backup
-                        ? Instant.ofEpochSecond(response.getLong("time_last_update_unix"))
-                                .atOffset(ZoneOffset.UTC).toLocalDate()
-                        : LocalDate.parse(response.getString("date"));
-                JSONObject quotes = response.getJSONObject("rates");
-                BigDecimal inr = new BigDecimal(quotes.getString("INR"));
-                BigDecimal cny = new BigDecimal(quotes.getString("CNY"));
-                if (inr.signum() <= 0 || cny.signum() <= 0) return null;
-                return new Rates(date, new BigDecimal[]{inr, cny, BigDecimal.ONE},
-                        backup ? "ExchangeRate-API" : "Frankfurter");
-            } catch (org.json.JSONException | IllegalArgumentException | java.time.DateTimeException invalid) {
-                return null;
-            }
-        }
     }
 }
