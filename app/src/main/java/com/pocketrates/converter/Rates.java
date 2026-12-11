@@ -23,7 +23,7 @@ final class Rates {
         try {
             BigDecimal value = new BigDecimal(raw.replace(',', '.'));
             if (source != target) {
-                value = value.multiply(values[target]).divide(values[source], MathContext.DECIMAL128);
+                value = apply(value, source, target);
             }
             NumberFormat format = NumberFormat.getNumberInstance();
             int digits = Currency.getInstance(CODES[target]).getDefaultFractionDigits();
@@ -33,6 +33,16 @@ final class Rates {
         } catch (NumberFormatException invalid) {
             return null;
         }
+    }
+
+    String formatUnitRate(int source, int target) {
+        NumberFormat format = NumberFormat.getNumberInstance();
+        format.setMaximumFractionDigits(6);
+        return format.format(apply(BigDecimal.ONE, source, target)) + " " + CODES[target];
+    }
+
+    private BigDecimal apply(BigDecimal value, int source, int target) {
+        return value.multiply(values[target]).divide(values[source], MathContext.DECIMAL128);
     }
 
     final LocalDate date;

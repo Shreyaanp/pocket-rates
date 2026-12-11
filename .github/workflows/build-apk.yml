@@ -40,7 +40,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pocket-rates.p12"
             echo "POCKET_RATES_KEYSTORE=$RUNNER_TEMP/pocket-rates.p12" >> "$GITHUB_ENV"
           fi
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
         env:
           POCKET_RATES_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.POCKET_RATES_KEY_PASSWORD || '' }}
       - name: Check APK signature

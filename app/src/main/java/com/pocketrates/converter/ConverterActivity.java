@@ -1,30 +1,30 @@
 package com.pocketrates.converter;
 
+import static com.pocketrates.converter.Palette.*;
 import static com.pocketrates.converter.Rates.CODES;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Settings;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -39,15 +39,21 @@ import java.util.concurrent.Executors;
 public final class ConverterActivity extends Activity {
     private static final String PRIMARY = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR,CNY";
     private static final String BACKUP = "https://open.er-api.com/v6/latest/USD";
-    private static final int INK = Color.rgb(241, 238, 229);
-    private static final int MUTED = Color.rgb(175, 191, 183);
-    private static final int MINT = Color.rgb(155, 233, 197);
+    private static final String[] CURRENCIES = {"Indian rupee", "Chinese yuan", "US dollar"};
+    private static final String[] SYMBOLS = {"₹", "¥", "$"};
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
     private EditText amount;
-    private Spinner from;
-    private Spinner to;
+    private int source;
+    private int target;
+    private Button from;
+    private Button to;
+    private Button copy;
+    private TextView unitRate;
+    private TextView amountSymbol;
+    private TextView amountCaption;
+    private String converted;
     private TextView result;
     private TextView status;
     private Button refresh;
@@ -61,12 +67,12 @@ public final class ConverterActivity extends Activity {
         super.onCreate(state);
         preferences = getSharedPreferences("converter", MODE_PRIVATE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        getWindow().setNavigationBarColor(Color.rgb(17, 27, 24));
-        getWindow().setStatusBarColor(Color.rgb(17, 27, 24));
+        getWindow().setNavigationBarColor(CANVAS);
+        getWindow().setStatusBarColor(CANVAS);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Color.rgb(17, 27, 24));
+        scroll.setBackgroundColor(CANVAS);
         scroll.setOnApplyWindowInsetsListener((view, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
@@ -79,91 +85,120 @@ public final class ConverterActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
 
-        LinearLayout content = new LinearLayout(this);
+        FrameLayout frame = new FrameLayout(this);
+        scroll.addView(frame);
+        LinearLayout content = new LinearLayout(this) {
+            @Override
+            protected void onMeasure(int widthSpec, int heightSpec) {
+                int width = Math.min(MeasureSpec.getSize(widthSpec), ConverterActivity.this.dp(496));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightSpec);
+            }
+        };
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(12));
+        content.setPadding(dp(20), dp(16), dp(20), dp(24));
         content.setFocusableInTouchMode(true);
-        scroll.addView(content);
+        frame.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         setContentView(scroll);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView title = label("Pocket Rates", 20, INK);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout header = row();
+        TextView mark = label("⇄", 24, DARK_INK);
+        mark.setGravity(Gravity.CENTER);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mark.setBackground(surface(this, ACCENT, 15, 0));
+        header.addView(mark, dp(44), dp(44));
+        TextView title = label("Pocket Rates", 20, TEXT);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setPadding(dp(10), 0, dp(8), 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        floatingBar = new Button(this);
-        floatingBar.setAllCaps(false);
-        floatingBar.setText("Float");
+        floatingBar = button("Float", SURFACE, ACCENT, BORDER);
         floatingBar.setOnClickListener(view -> toggleFloatingBar());
         header.addView(floatingBar, -2, dp(48));
         content.addView(header);
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(12), dp(4), dp(12), dp(8));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.rgb(28, 48, 41));
-        background.setCornerRadius(dp(16));
-        card.setBackground(background);
-        add(content, card, 4);
+        TextView heading = label("Currency converter", 32, TEXT);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setLetterSpacing(-0.035f);
+        add(content, heading, 26);
 
-        LinearLayout currencies = new LinearLayout(this);
-        currencies.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        from = currencyPicker(currencies, "From", preferences.getInt("from", 0));
-        Button swap = new Button(this);
-        swap.setText("⇄");
+        LinearLayout currencies = row();
+        source = preferences.getInt("from", 0);
+        target = preferences.getInt("to", 1);
+        from = currencyPicker(currencies, true);
+        Button swap = button("⇄", SURFACE, ACCENT, BORDER);
         swap.setTextSize(20);
         swap.setContentDescription("Swap currencies");
-        swap.setMinimumWidth(0);
-        swap.setMinWidth(0);
         swap.setOnClickListener(view -> {
-            int originalFrom = from.getSelectedItemPosition();
-            from.setSelection(to.getSelectedItemPosition());
-            to.setSelection(originalFrom);
+            int previousSource = source;
+            source = target;
+            target = previousSource;
             update();
         });
-        currencies.addView(swap, dp(48), dp(48));
-        to = currencyPicker(currencies, "To", preferences.getInt("to", 1));
-        card.addView(currencies, -1, -2);
+        LinearLayout.LayoutParams swapSize = new LinearLayout.LayoutParams(dp(48), dp(48));
+        swapSize.setMargins(dp(8), dp(20), dp(8), 0);
+        currencies.addView(swap, swapSize);
+        to = currencyPicker(currencies, false);
+        add(content, currencies, 14);
 
+        LinearLayout input = panel(SURFACE, BORDER);
+        amountCaption = label("Amount", 14, SECONDARY);
+        amountCaption.setLabelFor(R.id.amount);
+        input.addView(amountCaption);
+        LinearLayout inputRow = row();
+        amountSymbol = label("", 24, ACCENT);
+        amountSymbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        inputRow.addView(amountSymbol, dp(30), -2);
         amount = new EditText(this);
         amount.setId(R.id.amount);
         amount.setSingleLine(true);
-        amount.setTextSize(26);
-        amount.setTextColor(INK);
-        amount.setHint("Amount");
-        amount.setContentDescription("Amount");
+        amount.setPadding(0, 0, 0, 0);
+        amount.setBackground(null);
+        amount.setTextSize(30);
+        amount.setTextColor(TEXT);
+        amount.setHint("0.00");
+        amount.setHintTextColor(SECONDARY);
         amount.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         amount.setText(preferences.getString("amount", "100"));
-        card.addView(amount, -1, -2);
+        inputRow.addView(amount, new LinearLayout.LayoutParams(0, dp(52), 1));
+        input.addView(inputRow);
+        add(content, input, 12);
 
-        result = label("", 28, MINT);
-        result.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout output = panel(PAPER, 0);
+        output.addView(label("Converted amount", 14, DARK_MUTED));
+        result = label("", 40, DARK_INK);
+        result.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        result.setLetterSpacing(-0.035f);
+        result.setMaxLines(2);
+        result.setAutoSizeTextTypeUniformWithConfiguration(20, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        result.setMinimumHeight(dp(58));
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        add(card, result, 2);
+        add(output, result, 2);
+        LinearLayout resultFooter = row();
+        unitRate = label("", 13, DARK_MUTED);
+        resultFooter.addView(unitRate, new LinearLayout.LayoutParams(0, -2, 1));
+        copy = button("Copy", 0xffdce8c4, DARK_INK, 0);
+        copy.setContentDescription("Copy converted amount");
+        copy.setOnClickListener(view -> {
+            if (converted == null) return;
+            getSystemService(ClipboardManager.class).setPrimaryClip(
+                    ClipData.newPlainText("Converted amount", converted));
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+        resultFooter.addView(copy, -2, dp(48));
+        output.addView(resultFooter);
+        add(content, output, 12);
 
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        status = label("", 12, MUTED);
+        LinearLayout footer = row();
+        status = label("", 12, SECONDARY);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        refresh = new Button(this);
-        refresh.setText("Refresh");
-        refresh.setAllCaps(false);
-        refresh.setBackgroundTintList(ColorStateList.valueOf(Color.rgb(47, 72, 60)));
+        refresh = button("Refresh", SURFACE, TEXT, BORDER);
+        refresh.setContentDescription("Refresh exchange rates");
         refresh.setOnClickListener(view -> refreshRates());
         footer.addView(refresh, -2, dp(48));
-        add(content, footer, 2);
+        add(content, footer, 12);
 
-        AdapterView.OnItemSelectedListener selection = new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                update();
-            }
-
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
-        };
-        from.setOnItemSelectedListener(selection);
-        to.setOnItemSelectedListener(selection);
         amount.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -188,8 +223,8 @@ public final class ConverterActivity extends Activity {
         super.onResume();
         floatingBar.setText(FloatingBarService.isShowing() ? "Hide bar" : "Float");
         restoringInputs = true;
-        from.setSelection(preferences.getInt("from", 0));
-        to.setSelection(preferences.getInt("to", 1));
+        source = preferences.getInt("from", 0);
+        target = preferences.getInt("to", 1);
         String savedAmount = preferences.getString("amount", "100");
         if (!savedAmount.contentEquals(amount.getText())) amount.setText(savedAmount);
         restoringInputs = false;
@@ -275,32 +310,75 @@ public final class ConverterActivity extends Activity {
     }
 
     private void update() {
-        int source = from.getSelectedItemPosition();
-        int target = to.getSelectedItemPosition();
-        if (restoringInputs || source < 0 || target < 0) return;
+        if (restoringInputs) return;
         preferences.edit().putInt("from", source).putInt("to", target)
                 .putString("amount", amount.getText().toString()).apply();
         showResult();
     }
 
     private void showResult() {
-        int source = from.getSelectedItemPosition();
-        int target = to.getSelectedItemPosition();
-        if (rates == null || source < 0 || target < 0) return;
-        String converted = rates.convert(amount.getText().toString(), source, target);
+        from.setText(CODES[source] + "  ▾");
+        from.setContentDescription("From " + CURRENCIES[source]);
+        to.setText(CODES[target] + "  ▾");
+        to.setContentDescription("To " + CURRENCIES[target]);
+        amountCaption.setText("Amount in " + CODES[source]);
+        amountSymbol.setText(SYMBOLS[source]);
+        if (rates == null) return;
+        converted = rates.convert(amount.getText().toString(), source, target);
         result.setText(converted == null ? "Enter an amount" : converted);
+        copy.setEnabled(converted != null);
+        copy.setAlpha(converted == null ? 0.55f : 1f);
+        unitRate.setText("1 " + CODES[source] + " ≈ " + rates.formatUnitRate(source, target));
     }
 
-    private Spinner currencyPicker(LinearLayout row, String title, int position) {
-        Spinner spinner = new Spinner(this);
-        spinner.setContentDescription(title + " currency");
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, CODES);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(position);
-        spinner.setMinimumHeight(dp(48));
-        row.addView(spinner, new LinearLayout.LayoutParams(0, -2, 1));
-        return spinner;
+    private Button currencyPicker(LinearLayout row, boolean isSource) {
+        String title = isSource ? "From" : "To";
+        LinearLayout field = new LinearLayout(this);
+        field.setOrientation(LinearLayout.VERTICAL);
+        field.addView(label(title, 13, SECONDARY));
+        Button picker = button("", SURFACE, TEXT, BORDER);
+        picker.setOnClickListener(view -> {
+            String[] labels = new String[CODES.length];
+            for (int index = 0; index < CODES.length; index++) {
+                labels[index] = CODES[index] + "   " + CURRENCIES[index];
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle(isSource ? "Convert from" : "Convert to")
+                    .setSingleChoiceItems(labels, isSource ? source : target, (dialog, selected) -> {
+                        if (isSource) source = selected;
+                        else target = selected;
+                        update();
+                        dialog.dismiss();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+        LinearLayout.LayoutParams control = new LinearLayout.LayoutParams(-1, dp(48));
+        control.topMargin = dp(4);
+        field.addView(picker, control);
+        row.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
+        return picker;
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        return row;
+    }
+
+    private LinearLayout panel(int fill, int stroke) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(12));
+        panel.setBackground(surface(this, fill, 22, stroke));
+        return panel;
+    }
+
+    private Button button(String text, int fill, int color, int border) {
+        Button button = new Button(this);
+        button.setText(text);
+        styleButton(button, fill, color, border);
+        return button;
     }
 
     private void add(LinearLayout parent, View child, int top) {

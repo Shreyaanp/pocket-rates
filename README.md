@@ -10,7 +10,7 @@ Tap **Float**, allow **Display over other apps** for Pocket Rates, return to the
 
 ## CI and delivery
 
-GitHub Actions compiles, runs Android lint, verifies the APK signature and checks that at least one rate provider returns valid INR and CNY quotes. Pull requests produce an Actions artifact. Passing builds on `main` also publish a downloadable APK to GitHub Releases as a prerelease.
+GitHub Actions compiles, runs conversion unit tests and Android lint, verifies the APK signature and checks that at least one rate provider returns valid INR and CNY quotes. Pull requests produce an Actions artifact. Passing builds on `main` also publish a downloadable APK to GitHub Releases as a prerelease.
 
 To install one CI build over another, use the same signing key for all published builds. Generate a PKCS12 key on a trusted computer and keep a backup outside GitHub.
 

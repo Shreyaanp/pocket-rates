@@ -1,5 +1,6 @@
 package com.pocketrates.converter;
 
+import static com.pocketrates.converter.Palette.*;
 import static com.pocketrates.converter.Rates.CODES;
 
 import android.app.Notification;
@@ -10,9 +11,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -99,26 +98,33 @@ public final class FloatingBarService extends Service {
         header.setGravity(Gravity.CENTER_VERTICAL);
         container.addView(header);
         container.setElevation(dp(8));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.rgb(21, 41, 35));
-        background.setCornerRadius(dp(22));
-        background.setStroke(dp(1), Color.rgb(99, 158, 132));
-        container.setBackground(background);
+        container.setBackground(surface(overlay, SURFACE, 22, BORDER));
+
+        TextView mark = new TextView(overlay);
+        mark.setText("⇄");
+        mark.setTextColor(DARK_INK);
+        mark.setTextSize(18);
+        mark.setGravity(Gravity.CENTER);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mark.setBackground(surface(overlay, ACCENT, 10, 0));
+        LinearLayout.LayoutParams markSize = new LinearLayout.LayoutParams(dp(30), dp(30));
+        markSize.leftMargin = dp(9);
+        header.addView(mark, markSize);
 
         value = new TextView(overlay);
-        value.setTextColor(Color.rgb(195, 249, 219));
+        value.setTextColor(TEXT);
         value.setTextSize(14);
         value.setSingleLine();
         value.setEllipsize(TextUtils.TruncateAt.END);
-        value.setMaxWidth(dp(236));
+        value.setMaxWidth(dp(208));
         value.setGravity(Gravity.CENTER_VERTICAL);
-        value.setPadding(dp(14), 0, dp(6), 0);
+        value.setPadding(dp(10), 0, dp(4), 0);
         value.setOnClickListener(view -> setExpanded(editor.getVisibility() != View.VISIBLE));
         header.addView(value, new LinearLayout.LayoutParams(-2, dp(48), 1));
 
         TextView close = new TextView(overlay);
         close.setText("×");
-        close.setTextColor(Color.WHITE);
+        close.setTextColor(SECONDARY);
         close.setTextSize(23);
         close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close Pocket Rates bar");
@@ -205,8 +211,10 @@ public final class FloatingBarService extends Service {
             }
         };
         amount.setSingleLine(true);
-        amount.setTextColor(Color.WHITE);
-        amount.setHintTextColor(Color.LTGRAY);
+        amount.setTextColor(DARK_INK);
+        amount.setHintTextColor(DARK_MUTED);
+        amount.setPadding(dp(12), 0, dp(12), 0);
+        amount.setBackground(surface(context, PAPER, 14, 0));
         amount.setTextSize(22);
         amount.setHint("Amount");
         amount.setContentDescription("Amount");
@@ -228,14 +236,19 @@ public final class FloatingBarService extends Service {
             preferences.edit().putInt("from", target).putInt("to", source).apply();
         });
         swap.setText("⇄");
-        pair.addView(swap, dp(48), dp(48));
+        LinearLayout.LayoutParams swapSize = new LinearLayout.LayoutParams(dp(48), dp(48));
+        swapSize.setMargins(dp(6), 0, dp(6), 0);
+        pair.addView(swap, swapSize);
         targetCurrency = editorButton(context, "Change target currency", view -> cycleCurrency("to", 1));
         pair.addView(targetCurrency, new LinearLayout.LayoutParams(0, dp(48), 1));
-        panel.addView(pair, -1, -2);
+        LinearLayout.LayoutParams pairSize = new LinearLayout.LayoutParams(-1, -2);
+        pairSize.topMargin = dp(8);
+        panel.addView(pair, pairSize);
 
         rateDate = new TextView(context);
         rateDate.setTextSize(11);
-        rateDate.setTextColor(Color.LTGRAY);
+        rateDate.setTextColor(SECONDARY);
+        rateDate.setPadding(dp(2), dp(6), 0, 0);
         panel.addView(rateDate, -1, -2);
 
         amount.addTextChangedListener(new TextWatcher() {
@@ -253,10 +266,7 @@ public final class FloatingBarService extends Service {
 
     private Button editorButton(Context context, String description, View.OnClickListener listener) {
         Button button = new Button(context);
-        button.setMinWidth(0);
-        button.setMinimumWidth(0);
-        button.setPadding(0, 0, 0, 0);
-        button.setTextColor(Color.WHITE);
+        styleButton(button, CANVAS, TEXT, BORDER);
         button.setContentDescription(description);
         button.setOnClickListener(listener);
         return button;
