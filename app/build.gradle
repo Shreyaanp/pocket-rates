@@ -6,6 +6,12 @@ android {
     namespace 'com.pocketrates.converter'
     compileSdk 35
 
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+        }
+    }
+
     def ciKeystore = System.getenv('POCKET_RATES_KEYSTORE')
     if (ciKeystore) {
         signingConfigs {
@@ -17,7 +23,7 @@ android {
             }
         }
         buildTypes {
-            debug {
+            release {
                 signingConfig signingConfigs.ci
             }
         }

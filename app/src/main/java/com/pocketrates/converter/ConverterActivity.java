@@ -152,6 +152,7 @@ public final class ConverterActivity extends Activity {
         amount = new EditText(this);
         amount.setId(R.id.amount);
         amount.setSingleLine(true);
+        amount.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Rates.MAX_AMOUNT_LENGTH)});
         amount.setPadding(0, 0, 0, 0);
         amount.setBackground(null);
         amount.setTextSize(30);
@@ -290,9 +291,13 @@ public final class ConverterActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName())));
         } else {
-            startForegroundService(new Intent(this, FloatingBarService.class));
-            floatingBar.setText("Hide bar");
-            moveTaskToBack(true);
+            try {
+                startForegroundService(new Intent(this, FloatingBarService.class));
+                floatingBar.setText("Hide bar");
+                moveTaskToBack(true);
+            } catch (IllegalStateException | SecurityException denied) {
+                showImportMessage("Android blocked the floating bar. Try again from Pocket Rates.");
+            }
         }
     }
 
@@ -339,6 +344,7 @@ public final class ConverterActivity extends Activity {
     private static String fetch(String endpoint) throws IOException {
         URL url = new URL(endpoint);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(4500);
         connection.setReadTimeout(4500);
         try {
@@ -425,6 +431,7 @@ public final class ConverterActivity extends Activity {
     private Button button(String text, int fill, int color, int border) {
         Button button = new Button(this);
         button.setText(text);
+        button.setFilterTouchesWhenObscured(true);
         styleButton(button, fill, color, border);
         return button;
     }

@@ -18,9 +18,11 @@ final class PriceImport {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern UNMARKED = Pattern.compile("(?<![\\d.,])" + AMOUNT + "(?![\\d.,])");
     private static final int MAX_CHOICES = 24;
+    private static final int MAX_TEXT_LENGTH = 8192;
 
     static List<Price> find(String text) {
-        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC);
+        String sample = text.substring(0, Math.min(text.length(), MAX_TEXT_LENGTH));
+        String normalized = Normalizer.normalize(sample, Normalizer.Form.NFKC);
         Map<String, Price> prices = new LinkedHashMap<>();
         Matcher marked = MARKED.matcher(normalized);
         while (prices.size() < MAX_CHOICES && marked.find()) {
@@ -49,6 +51,7 @@ final class PriceImport {
         } else {
             amount = amount.replaceAll("[.,]", "");
         }
+        if (amount.length() > Rates.MAX_AMOUNT_LENGTH) return;
         Price price = new Price(amount, currency);
         prices.putIfAbsent(price.label(), price);
     }

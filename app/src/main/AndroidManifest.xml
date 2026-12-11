@@ -10,6 +10,7 @@
         android:label="Pocket Rates"
         android:theme="@style/Theme.PocketRates"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:resizeableActivity="true">
         <activity android:name=".ConverterActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>

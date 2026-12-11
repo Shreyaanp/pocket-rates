@@ -32,6 +32,8 @@ public class RatesTest {
         assertEquals("USD 1.00", rates.convert("90", 0, 2));
         assertEquals("0.08 CNY", rates.formatUnitRate(0, 1));
         assertNull(rates.convert("", 0, 1));
+        assertNull(rates.convert("1e9999999", 0, 1));
+        assertNull(rates.convert("9".repeat(30), 0, 1));
     }
 
     @Test public void acceptsBackupProviderDateAndRates() {

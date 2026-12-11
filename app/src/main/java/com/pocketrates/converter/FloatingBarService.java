@@ -139,6 +139,7 @@ public final class FloatingBarService extends Service {
         position = new WindowManager.LayoutParams(
                 -2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        position.setTitle("Pocket Rates floating bar");
         position.gravity = Gravity.TOP | Gravity.LEFT;
         position.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         position.x = dp(12);
@@ -211,6 +212,7 @@ public final class FloatingBarService extends Service {
             }
         };
         amount.setSingleLine(true);
+        amount.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Rates.MAX_AMOUNT_LENGTH)});
         amount.setTextColor(DARK_INK);
         amount.setHintTextColor(DARK_MUTED);
         amount.setPadding(dp(12), 0, dp(12), 0);

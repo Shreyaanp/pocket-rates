@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.util.Currency;
 
 final class Rates {
+    static final int MAX_AMOUNT_LENGTH = 24;
     static final String[] CODES = {"INR", "CNY", "USD"};
     private static final String SNAPSHOT = "{\"base\":\"USD\",\"date\":\"2026-12-11\","
             + "\"rates\":{\"INR\":92.42,\"CNY\":6.6806}}";
@@ -20,6 +21,7 @@ final class Rates {
     }
 
     String convert(String raw, int source, int target) {
+        if (raw.length() > MAX_AMOUNT_LENGTH || !raw.matches("[0-9.,]+")) return null;
         try {
             BigDecimal value = new BigDecimal(raw.replace(',', '.'));
             if (source != target) {
@@ -55,6 +57,11 @@ final class Rates {
         this.provider = provider;
     }
 
+    private static boolean validQuote(BigDecimal value) {
+        return value.signum() > 0 && value.precision() <= 32
+                && value.scale() >= -12 && value.scale() <= 16;
+    }
+
     static Rates parse(String payload) {
         try {
             JSONObject response = new JSONObject(payload);
@@ -67,7 +74,7 @@ final class Rates {
             JSONObject quotes = response.getJSONObject("rates");
             BigDecimal inr = new BigDecimal(quotes.get("INR").toString());
             BigDecimal cny = new BigDecimal(quotes.get("CNY").toString());
-            if (inr.signum() <= 0 || cny.signum() <= 0) return null;
+            if (!validQuote(inr) || !validQuote(cny)) return null;
             return new Rates(date, new BigDecimal[]{inr, cny, BigDecimal.ONE},
                     backup ? "ExchangeRate-API" : "Frankfurter");
         } catch (org.json.JSONException | IllegalArgumentException | java.time.DateTimeException invalid) {

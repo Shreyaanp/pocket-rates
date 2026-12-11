@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+package=com.pocketrates.converter
+image='system-images;android-35;google_apis;x86_64'
+sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+adb="$ANDROID_HOME/platform-tools/adb"
+screen=$(mktemp)
+trap '"$adb" emu kill >/dev/null 2>&1 || true; rm -f "$screen"' EXIT
+
+"$sdkmanager" "$image" emulator
+printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd     --force --name pocket-rates --package "$image"
+"$ANDROID_HOME/emulator/emulator" -avd pocket-rates -no-window -noaudio     -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/pocket-rates-emulator.log" 2>&1 &
+timeout 180 "$adb" wait-for-device
+for attempt in {1..60}; do
+    if [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
+    if [[ $attempt == 60 ]]; then
+        tail -60 "$RUNNER_TEMP/pocket-rates-emulator.log"
+        exit 1
+    fi
+    sleep 2
+done
+"$adb" shell input keyevent KEYCODE_WAKEUP
+"$adb" shell wm dismiss-keyguard
+"$adb" install app-release.apk
+"$adb" shell appops set "$package" SYSTEM_ALERT_WINDOW allow
+"$adb" shell am start -W -n "$package/.ConverterActivity"
+
+tap_float() {
+    "$adb" shell uiautomator dump /sdcard/pocket-rates.xml >/dev/null
+    "$adb" exec-out cat /sdcard/pocket-rates.xml > "$screen"
+    python3 - "$screen" <<'PY'
+import re
+import sys
+from xml.etree import ElementTree
+
+nodes = list(ElementTree.parse(sys.argv[1]).iter("node"))
+assert any(node.get("text") == "Converted amount" for node in nodes), "Converter did not render"
+control = next(node for node in nodes if node.get("text") == "Float")
+left, top, right, bottom = map(int, re.findall(r"\d+", control.attrib["bounds"]))
+print((left + right) // 2, (top + bottom) // 2)
+PY
+}
+
+read -r x y < <(tap_float)
+"$adb" shell input tap "$x" "$y"
+for attempt in {1..16}; do
+    windows=$("$adb" shell dumpsys window windows)
+    if [[ $windows == *"Pocket Rates floating bar"* ]]; then
+        echo "Converter rendered and the floating bar opened with overlay permission"
+        exit 0
+    fi
+    sleep 1
+done
+"$adb" logcat -d -s PocketRates AndroidRuntime | tail -100
+exit 1
