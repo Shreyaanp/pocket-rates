@@ -65,8 +65,8 @@ final class Rates {
                             .atOffset(ZoneOffset.UTC).toLocalDate()
                     : LocalDate.parse(response.getString("date"));
             JSONObject quotes = response.getJSONObject("rates");
-            BigDecimal inr = new BigDecimal(quotes.getString("INR"));
-            BigDecimal cny = new BigDecimal(quotes.getString("CNY"));
+            BigDecimal inr = new BigDecimal(quotes.get("INR").toString());
+            BigDecimal cny = new BigDecimal(quotes.get("CNY").toString());
             if (inr.signum() <= 0 || cny.signum() <= 0) return null;
             return new Rates(date, new BigDecimal[]{inr, cny, BigDecimal.ONE},
                     backup ? "ExchangeRate-API" : "Frankfurter");
