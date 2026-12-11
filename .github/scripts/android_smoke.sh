@@ -47,8 +47,11 @@ for attempt in {1..60}; do
 done
 "$adb" shell input keyevent KEYCODE_WAKEUP
 "$adb" shell wm dismiss-keyguard
+"$adb" shell wm size 720x1440
+"$adb" shell wm density 240
 "$adb" install app-release.apk
 "$adb" shell appops set "$package" SYSTEM_ALERT_WINDOW allow
+"$adb" shell appops get "$package" SYSTEM_ALERT_WINDOW
 "$adb" shell am start -W -n "$package/.ConverterActivity"
 
 tap_float() {
@@ -67,15 +70,21 @@ print((left + right) // 2, (top + bottom) // 2)
 PY
 }
 
-read -r x y < <(tap_float)
+coordinates=$(tap_float)
+read -r x y <<< "$coordinates"
+echo "Tapping Float at $x,$y"
 "$adb" shell input tap "$x" "$y"
 for attempt in {1..16}; do
     windows=$("$adb" shell dumpsys window windows)
-    if [[ $windows == *"Pocket Rates floating bar"* ]]; then
+    surfaces=$("$adb" shell dumpsys SurfaceFlinger --list)
+    if [[ $windows == *"Pocket Rates floating bar"* || $surfaces == *"Pocket Rates floating bar"* ]]; then
         echo "Converter rendered and the floating bar opened with overlay permission"
         exit 0
     fi
     sleep 1
 done
-"$adb" logcat -d -s PocketRates AndroidRuntime | tail -100
+"$adb" shell dumpsys activity activities | grep -E 'ResumedActivity|mLastPausedActivity' || true
+"$adb" shell dumpsys activity services "$package"
+"$adb" shell dumpsys window windows | grep -E 'pocketrates|APPLICATION_OVERLAY|CurrentFocus' || true
+"$adb" logcat -d | grep -Ei 'PocketRates|pocketrates|FATAL EXCEPTION' | tail -100 || true
 exit 1
