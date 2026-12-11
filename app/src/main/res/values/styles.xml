@@ -1,9 +1,9 @@
 <resources>
     <style name="Theme.PocketRates" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#C3F684</item>
-        <item name="android:windowBackground">#101512</item>
-        <item name="android:colorBackground">#1A231D</item>
+        <item name="android:colorAccent">#BCD1FF</item>
+        <item name="android:windowBackground">#0B1021</item>
+        <item name="android:colorBackground">#242E4C</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

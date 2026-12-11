@@ -72,7 +72,9 @@ public final class ConverterActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(CANVAS);
+        scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff263c68, CANVAS, 0xff251b48}));
         scroll.setOnApplyWindowInsetsListener((view, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
@@ -115,10 +117,12 @@ public final class ConverterActivity extends Activity {
         header.addView(floatingBar, -2, dp(48));
         content.addView(header);
 
-        TextView heading = label("Currency converter", 32, TEXT);
+        TextView heading = label("Convert a price", 32, TEXT);
         heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         heading.setLetterSpacing(-0.035f);
         add(content, heading, 26);
+        TextView shareHint = label("Select a price or share a screenshot with Pocket Rates.", 14, SECONDARY);
+        add(content, shareHint, 6);
 
         LinearLayout currencies = row();
         source = preferences.getInt("from", 0);
@@ -175,7 +179,7 @@ public final class ConverterActivity extends Activity {
         LinearLayout resultFooter = row();
         unitRate = label("", 13, DARK_MUTED);
         resultFooter.addView(unitRate, new LinearLayout.LayoutParams(0, -2, 1));
-        copy = button("Copy", 0xffdce8c4, DARK_INK, 0);
+        copy = button("Copy", 0xffbfcff6, DARK_INK, 0);
         copy.setContentDescription("Copy converted amount");
         copy.setOnClickListener(view -> {
             if (converted == null) return;
@@ -216,6 +220,79 @@ public final class ConverterActivity extends Activity {
         content.requestFocus();
         update();
         refreshRates();
+        if (state == null) importPrice(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        importPrice(intent);
+    }
+
+    private void importPrice(Intent intent) {
+        if (Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())) {
+            readPrices(intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT));
+        } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            if (intent.getType() != null && intent.getType().startsWith("image/")) {
+                Uri image = android.os.Build.VERSION.SDK_INT >= 33
+                        ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                        : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (image != null) readScreenshot(image);
+            } else {
+                readPrices(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+            }
+        }
+    }
+
+    private void readScreenshot(Uri image) {
+        try {
+            com.google.mlkit.vision.common.InputImage input =
+                    com.google.mlkit.vision.common.InputImage.fromFilePath(this, image);
+            com.google.mlkit.vision.text.TextRecognizer recognizer =
+                    com.google.mlkit.vision.text.TextRecognition.getClient(
+                            new com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build());
+            recognizer.process(input)
+                    .addOnSuccessListener(text -> {
+                        if (!isFinishing() && !isDestroyed()) readPrices(text.getText());
+                    })
+                    .addOnFailureListener(error -> {
+                        if (!isFinishing() && !isDestroyed()) showImportMessage("Couldn’t read this screenshot");
+                    })
+                    .addOnCompleteListener(task -> recognizer.close());
+        } catch (IOException | SecurityException failure) {
+            showImportMessage("Couldn’t open this screenshot");
+        }
+    }
+
+    private void readPrices(CharSequence text) {
+        java.util.List<PriceImport.Price> prices = PriceImport.find(text == null ? "" : text.toString());
+        if (prices.isEmpty()) {
+            showImportMessage("No price found. Enter the amount below.");
+        } else if (prices.size() == 1) {
+            applyPrice(prices.get(0));
+        } else {
+            String[] choices = new String[prices.size()];
+            for (int index = 0; index < choices.length; index++) choices[index] = prices.get(index).label();
+            new AlertDialog.Builder(this).setTitle("Choose a price")
+                    .setItems(choices, (dialog, index) -> applyPrice(prices.get(index)))
+                    .setNegativeButton("Cancel", null).show();
+        }
+    }
+
+    private void applyPrice(PriceImport.Price price) {
+        if (price.currency >= 0) {
+            if (price.currency == target) target = source == price.currency ? (price.currency + 1) % CODES.length : source;
+            source = price.currency;
+        }
+        amount.setText(price.amount);
+        amount.setSelection(amount.length());
+        update();
+        if (price.currency < 0) showImportMessage("Check the source currency");
+    }
+
+    private void showImportMessage(String message) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
     }
 
     @Override

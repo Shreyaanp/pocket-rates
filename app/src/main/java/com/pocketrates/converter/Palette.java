@@ -7,15 +7,15 @@ import android.graphics.drawable.RippleDrawable;
 import android.widget.Button;
 
 final class Palette {
-    static final int CANVAS = 0xff101512;
-    static final int SURFACE = 0xff1a231d;
-    static final int BORDER = 0xff34463a;
-    static final int TEXT = 0xfff5f6eb;
-    static final int SECONDARY = 0xffb6c5b9;
-    static final int ACCENT = 0xffc3f684;
-    static final int PAPER = 0xffedf3d9;
-    static final int DARK_INK = 0xff1e3024;
-    static final int DARK_MUTED = 0xff465b4c;
+    static final int CANVAS = 0xff0b1021;
+    static final int SURFACE = 0xdb242e4c;
+    static final int BORDER = 0xff536384;
+    static final int TEXT = 0xfff5f6ff;
+    static final int SECONDARY = 0xffc2cce9;
+    static final int ACCENT = 0xffbcd1ff;
+    static final int PAPER = 0xe7dae5ff;
+    static final int DARK_INK = 0xff142448;
+    static final int DARK_MUTED = 0xff344768;
 
     static int dp(Context context, int size) {
         return Math.round(size * context.getResources().getDisplayMetrics().density);
@@ -38,7 +38,7 @@ final class Palette {
         button.setTextSize(14);
         button.setLetterSpacing(0);
         button.setPadding(dp(context, 12), 0, dp(context, 12), 0);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x245f9470),
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x328da8ec),
                 surface(context, background, 16, border), null));
     }
 
